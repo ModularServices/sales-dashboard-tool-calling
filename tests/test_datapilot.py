@@ -93,7 +93,19 @@ def test_ferramenta_com_periodo_de_datas(df):
 def test_ferramenta_erros_sao_devolvidos_ao_modelo(df):
     assert "categorias_validas" in tools.executar("receita_total", {"categoria": "Games"}, df)
     assert "erro" in tools.executar("receita_total", {"data_inicio": "ontem"}, df)
+    assert "erro" in tools.executar("receita_total", {"data_inicio": "2025-05-01", "data_fim": "2025-01-01"}, df)
     assert "erro" in tools.executar("nao_existe", {}, df)
+    # "Todas" vindo do modelo deve equivaler a sem filtro de categoria
+    assert tools.executar("receita_total", {"categoria": "Todas"}, df)["receita_total_reais"] == 400.0
+
+
+def test_limpeza_trata_cidade_vazia_como_nao_informada():
+    bruto = pd.DataFrame({
+        "order_id": [1], "order_date": ["2025-01-01"], "customer_id": [1], "city": ["   "],
+        "category": ["A"], "product": ["x"], "quantity": [1], "unit_price": [10.0], "status": ["Concluído"],
+    })
+    limpo, _ = limpar(bruto)
+    assert limpo[C["cidade"]].tolist() == ["Não informada"]
 
 
 def test_schemas_descrevem_todas_as_ferramentas(df):
@@ -145,3 +157,30 @@ def test_chat_traduz_erro_de_limite():
     d = pd.DataFrame({C["data"]: pd.to_datetime(["2025-01-01"]), C["categoria"]: ["A"]})
     with pytest.raises(chat.ErroChat, match="limite"):
         chat.responder("oi", [], d, cliente=cliente, modelo="x")
+
+
+def test_chat_trata_argumentos_nao_dict_e_choices_vazio(df):
+    # Argumentos JSON válidos, mas não-dicionário (ex.: "[]")
+    class ModeloArgsLista(ModeloFalso):
+        def _create(self, model, messages, tools, tool_choice):
+            self.vistas.append(messages)
+            self.voltas += 1
+            if self.voltas == 1:
+                pedido = SimpleNamespace(id="call_1", function=SimpleNamespace(
+                    name=self.nome, arguments="[]"))
+                msg = SimpleNamespace(content=None, tool_calls=[pedido])
+            else:
+                msg = SimpleNamespace(content="Ok", tool_calls=None)
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
+
+    modelo = ModeloArgsLista("receita_total", {})
+    texto, chamadas = chat.responder("Receita total?", [], df, cliente=modelo, modelo="falso")
+    assert texto == "Ok"
+    assert chamadas[0]["resultado"]["receita_total_reais"] == 400.0
+
+    # Resposta sem choices
+    cliente_vazio = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **_: SimpleNamespace(choices=[])))
+    )
+    with pytest.raises(chat.ErroChat, match="vazia"):
+        chat.responder("oi", [], df, cliente=cliente_vazio, modelo="x")

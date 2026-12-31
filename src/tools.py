@@ -88,7 +88,14 @@ def executar(nome: str, argumentos: dict | None, df: pd.DataFrame) -> dict:
     categorias = categorias_disponiveis(df)
 
     categoria = argumentos.get("categoria")
-    if categoria and categoria.lower() not in [c.lower() for c in categorias]:
+    if isinstance(categoria, str):
+        categoria = categoria.strip()
+        if categoria.lower() in ("", "todas", "todos"):
+            categoria = None
+    elif categoria is not None:
+        return {"erro": "Parâmetro 'categoria' deve ser texto.", "categorias_validas": categorias}
+
+    if categoria and categoria.casefold() not in [c.casefold() for c in categorias]:
         return {"erro": f"Categoria '{categoria}' não existe.", "categorias_validas": categorias}
 
     datas = {}
@@ -98,6 +105,9 @@ def executar(nome: str, argumentos: dict | None, df: pd.DataFrame) -> dict:
                 datas[chave] = pd.Timestamp(argumentos[chave]).strftime("%Y-%m-%d")
             except (ValueError, TypeError):
                 return {"erro": f"Data inválida em {chave}: '{argumentos[chave]}'. Use AAAA-MM-DD."}
+
+    if "data_inicio" in datas and "data_fim" in datas and datas["data_inicio"] > datas["data_fim"]:
+        return {"erro": "data_inicio não pode ser maior que data_fim."}
 
     filtros = {"categoria": categoria, **datas}
     eco = {k: v for k, v in filtros.items() if v}  # filtros realmente aplicados

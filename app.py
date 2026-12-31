@@ -103,23 +103,30 @@ def pagina_chat():
     if not pergunta:
         return
 
-    historico = [{"role": m["role"], "content": m["content"]} for m in st.session_state["mensagens"]]
+    historico = [
+        {"role": m["role"], "content": m["content"]}
+        for m in st.session_state["mensagens"]
+        if not m.get("erro")
+    ]
     st.session_state["mensagens"].append({"role": "user", "content": pergunta})
     with st.chat_message("user"):
         st.markdown(pergunta)
 
     with st.chat_message("assistant"):
         with st.spinner("Pensando..."):
+            erro = False
             try:
                 texto, chamadas = chat.responder(pergunta, historico, df)
             except chat.ErroChat as e:
-                texto, chamadas = f"⚠️ {e}", []
+                texto, chamadas, erro = f"⚠️ {e}", [], True
         st.markdown(texto)
         if chamadas:
             with st.expander("Ferramentas chamadas"):
                 for c in chamadas:
                     st.code(f"{c['ferramenta']}({c['argumentos']})\n→ {c['resultado']}", language="python")
-    st.session_state["mensagens"].append({"role": "assistant", "content": texto, "chamadas": chamadas})
+    st.session_state["mensagens"].append(
+        {"role": "assistant", "content": texto, "chamadas": chamadas, "erro": erro}
+    )
 
 
 if menu == "Painel":

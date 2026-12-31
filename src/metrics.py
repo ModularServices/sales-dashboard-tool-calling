@@ -16,8 +16,8 @@ STATUS_CANCELADO = "cancelado"
 def aplicar_filtros(df: pd.DataFrame, categoria=None, data_inicio=None, data_fim=None) -> pd.DataFrame:
     """Filtra por categoria e período (datas inclusivas). Sem filtro, devolve tudo."""
     saida = df
-    if categoria and str(categoria).lower() not in ("todas", "todos"):
-        saida = saida[saida[C["categoria"]].str.casefold() == str(categoria).casefold()]
+    if categoria and str(categoria).strip().lower() not in ("todas", "todos"):
+        saida = saida[saida[C["categoria"]].fillna("").str.casefold() == str(categoria).strip().casefold()]
     if data_inicio:
         saida = saida[saida[C["data"]] >= pd.Timestamp(data_inicio)]
     if data_fim:

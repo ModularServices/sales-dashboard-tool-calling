@@ -95,10 +95,10 @@ def limpar(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         set(df[c["status"]].dropna()) - set(STATUS_PADRAO.values())
     )
 
-    # 4. Textos: cidade ausente vira 'Não informada'; espaços nas pontas saem.
+    # 4. Textos: cidade ausente (ou vazia) vira 'Não informada'; espaços nas pontas saem.
     for col in (c["cidade"], c["categoria"], c["produto"]):
         df[col] = df[col].astype("string").str.strip()
-    df[c["cidade"]] = df[c["cidade"]].fillna("Não informada")
+    df[c["cidade"]] = df[c["cidade"]].replace("", pd.NA).fillna("Não informada")
 
     # 5. Duplicados: o mesmo pedido repetido conta uma vez só.
     antes = len(df)
@@ -115,6 +115,7 @@ def limpar(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 def salvar_limpo(df: pd.DataFrame, caminho: Path = ARQUIVO_LIMPO) -> None:
     """Salva com ';' como separador e vírgula como decimal."""
+    caminho.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(caminho, index=False, sep=SEP, decimal=DECIMAL, encoding=ENCODING)
 
 

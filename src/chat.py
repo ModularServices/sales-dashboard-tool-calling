@@ -98,6 +98,8 @@ def responder(pergunta: str, historico: list[dict], df, cliente=None, modelo: st
         except Exception as e:  # noqa: BLE001 - traduzimos para uma mensagem amigável
             raise _traduzir_erro(e) from e
 
+        if not getattr(resposta, "choices", None):
+            raise ErroChat("O modelo devolveu uma resposta vazia. Tente novamente.")
         mensagem = resposta.choices[0].message
         pedidos = mensagem.tool_calls or []
 
@@ -119,6 +121,8 @@ def responder(pergunta: str, historico: list[dict], df, cliente=None, modelo: st
             try:
                 argumentos = json.loads(p.function.arguments or "{}")
             except json.JSONDecodeError:
+                argumentos = {}
+            if not isinstance(argumentos, dict):
                 argumentos = {}
             resultado = tools.executar(p.function.name, argumentos, df)
             chamadas.append({"ferramenta": p.function.name, "argumentos": argumentos, "resultado": resultado})
