@@ -10,10 +10,14 @@ O **Data Pilot** é um painel de vendas em Python com um assistente de IA integr
 
 A aplicação em Streamlit tem dois menus na barra lateral:
 
-1. **Painel** — visão geral de vendas com filtro por categoria:
-   - Cards de **receita total**, **pedidos**, **ticket médio**, **clientes únicos**, **taxa de cancelamento** e **receita média por cliente**;
-   - Gráfico de barras de **receita por mês** (Plotly);
-   - Gráfico horizontal das **Top 5 cidades que mais vendem** (Plotly).
+1. **Painel** — visão geral de vendas com filtro por **categoria** e **período** (data inicial/final), além de botão para limpar filtros:
+   - KPIs com sparklines mensais: **receita total**, **pedidos concluídos**, **ticket médio** e **receita média por cliente**;
+   - KPIs de clientes e operação: **clientes únicos**, **taxa de recompra** (% com 2+ pedidos concluídos), **taxa de cancelamento** e **receita cancelada**;
+   - Gráficos em Plotly organizados em cards:
+     - **Receita por mês** com linha de média mensal;
+     - **Pedidos por status** (rosca: concluídos, pendentes e cancelados);
+     - **Top 8 produtos por receita**;
+     - **Top 5 cidades que mais vendem**.
 2. **Conversa com os dados** — chat em português conectado ao [OpenRouter](https://openrouter.ai/) usando o modelo gratuito `openrouter/free`:
    - O modelo recebe a lista de ferramentas (`src/tools.py`), escolhe qual função chamar e recebe o resultado calculado em Python;
    - Em cada resposta, o app exibe um expansor **"Ferramentas chamadas"** mostrando a função, os argumentos e o valor retornado.
@@ -125,29 +129,33 @@ Todas as ferramentas (exceto `taxa_cancelamento`, que considera todos os pedidos
 | `clientes_unicos` | Clientes distintos com pedido concluído | — | `clientes_unicos` |
 | `taxa_cancelamento` | Percentual de pedidos cancelados sobre o total | — | `taxa_cancelamento_percentual` |
 | `receita_media_por_cliente` | Receita total ÷ clientes únicos | — | `receita_media_por_cliente_reais` |
+| `taxa_recompra` | Percentual de clientes com 2+ pedidos concluídos | — | `taxa_recompra_percentual` |
+| `resumo_status` | Pedidos e receita agrupados por status (`concluido`, `pendente`, `cancelado`) | — | `resumo_status` |
 | `receita_por_mes` | Série mensal de receita (`AAAA-MM`) | — | `receita_por_mes` |
 | `receita_por_categoria` | Receita por categoria, ordenada da maior para a menor | — | `receita_por_categoria` |
 | `top_cidades` | Ranking das cidades que mais vendem | `n` (1 a 20, padrão `5`) | `top_cidades` |
+| `top_produtos` | Ranking dos produtos que mais vendem | `n` (1 a 20, padrão `5`) | `top_produtos` |
 
 ### Exemplos de perguntas para testar no chat
 
 - *"Qual foi a receita total?"*
 - *"Qual o ticket médio da categoria Moda?"*
 - *"Quantos pedidos tivemos em março?"*
-- *"Qual a taxa de cancelamento?"*
+- *"Qual a taxa de recompra?"*
+- *"Quais os 5 produtos mais vendidos?"*
+- *"Quantos pedidos estão pendentes e quanto perdemos em cancelamentos?"*
 - *"Quais as 3 cidades que mais vendem?"*
-- *"Qual a receita média por cliente?"*
 - *"Quanto vendemos entre 2025-10-01 e 2025-12-15?"*
 
 ---
 
 ## Melhorias implementadas
 
-Partindo da estrutura base do desafio, o projeto incorpora os quatro caminhos de evolução:
+Além dos exemplos iniciais sugeridos no desafio, o projeto incorpora melhorias próprias no painel, nas métricas e no chat:
 
-1. **Nova métrica:** `receita_media_por_cliente`, exibida como card no painel e disponível como ferramenta no chat.
-2. **Novo gráfico:** **Top 5 cidades que mais vendem** (barras horizontais em Plotly), também filtrável por categoria.
-3. **Novas intenções e parâmetros:** ferramentas `receita_por_categoria` e `top_cidades` (com parâmetro `n`) e filtros opcionais de período (`data_inicio` e `data_fim`) em todas as ferramentas, com validação de categoria e datas.
+1. **Novas métricas:** `receita_media_por_cliente`, **`taxa_recompra`** (% de clientes com 2 ou mais pedidos concluídos) e **`receita_cancelada`** (valor perdido em cancelamentos), além de sparklines mensais nos KPIs principais.
+2. **Novos gráficos (Plotly) e filtros no painel:** filtro por **período (data inicial e final)** direto no painel (além de categoria), linha de **média mensal** no gráfico de receita, gráfico de rosca de **pedidos por status**, **Top 8 produtos por receita** e **Top 5 cidades que mais vendem**.
+3. **Novas intenções e parâmetros no chat:** ferramentas **`taxa_recompra`**, **`top_produtos`** (com parâmetro `n`), **`resumo_status`**, `top_cidades` e `receita_por_categoria`, além de filtros opcionais de período (`data_inicio` e `data_fim`) com validação.
 4. **Documentação e testes:** este `README.md`, `.env.example`, `.gitignore` e suíte `pytest` cobrindo limpeza, métricas, validação das ferramentas e loop de *function calling*.
 
 ---

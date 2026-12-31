@@ -65,6 +65,11 @@ def construir_schemas(categorias: list[str]) -> list[dict]:
                     "Percentual de pedidos cancelados em relação a todos os pedidos do período.", f),
         _ferramenta("receita_media_por_cliente",
                     "Receita média (em reais) por cliente: receita total dividida pelos clientes únicos.", f),
+        _ferramenta("taxa_recompra",
+                    "Percentual de clientes concluídos que fizeram 2 ou mais pedidos no período.", f),
+        _ferramenta("resumo_status",
+                    "Quantidade de pedidos e receita agrupados por status (concluido, pendente, cancelado). "
+                    "Use para 'quantos pedidos pendentes?' ou 'quanto perdemos em cancelamentos?'.", f),
         _ferramenta("receita_por_mes",
                     "Receita de cada mês (pedidos concluídos). Use para evolução ou comparação entre meses.", f),
         _ferramenta("receita_por_categoria",
@@ -72,6 +77,10 @@ def construir_schemas(categorias: list[str]) -> list[dict]:
         _ferramenta("top_cidades",
                     "Cidades que mais vendem, ordenadas pela receita. Use para 'quais as melhores cidades?'.",
                     {**f, "n": {"type": "integer", "description": "Quantas cidades listar (padrão 5, máximo 20)."}}),
+        _ferramenta("top_produtos",
+                    "Produtos que mais vendem, ordenados pela receita (pedidos concluídos). "
+                    "Use para 'quais os produtos mais vendidos?'.",
+                    {**f, "n": {"type": "integer", "description": "Quantos produtos listar (padrão 5, máximo 20)."}}),
     ]
 
 
@@ -125,6 +134,10 @@ def executar(nome: str, argumentos: dict | None, df: pd.DataFrame) -> dict:
         return {"taxa_cancelamento_percentual": round(m.taxa_cancelamento(df, **filtros) * 100, 2), "filtros": eco}
     if nome == "receita_media_por_cliente":
         return {"receita_media_por_cliente_reais": m.receita_media_por_cliente(df, **filtros), "filtros": eco}
+    if nome == "taxa_recompra":
+        return {"taxa_recompra_percentual": round(m.taxa_recompra(df, **filtros) * 100, 2), "filtros": eco}
+    if nome == "resumo_status":
+        return {"resumo_status": _df_para_lista(m.resumo_status(df, **filtros)), "filtros": eco}
     if nome == "receita_por_mes":
         return {"receita_por_mes": _df_para_lista(m.receita_por_mes(df, **filtros)), "filtros": eco}
     if nome == "receita_por_categoria":
@@ -135,5 +148,11 @@ def executar(nome: str, argumentos: dict | None, df: pd.DataFrame) -> dict:
         except (ValueError, TypeError):
             n = 5
         return {"top_cidades": _df_para_lista(m.top_cidades(df, n=n, **filtros)), "filtros": eco}
+    if nome == "top_produtos":
+        try:
+            n = max(1, min(int(argumentos.get("n", 5)), 20))
+        except (ValueError, TypeError):
+            n = 5
+        return {"top_produtos": _df_para_lista(m.top_produtos(df, n=n, **filtros)), "filtros": eco}
 
     return {"erro": f"Ferramenta '{nome}' não existe."}

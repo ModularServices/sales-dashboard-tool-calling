@@ -65,6 +65,22 @@ def receita_media_por_cliente(df, **filtros) -> float:
     return round(receita_total(df, **filtros) / clientes, 2) if clientes else 0.0
 
 
+def taxa_recompra(df, **filtros) -> float:
+    """Melhoria: fração (0 a 1) de clientes concluídos com 2 ou mais pedidos."""
+    base = concluidos(df, **filtros)
+    if base.empty:
+        return 0.0
+    pedidos_por_cliente = base.groupby(C["cliente"])[C["pedido"]].nunique()
+    recorrentes = int((pedidos_por_cliente >= 2).sum())
+    return round(recorrentes / len(pedidos_por_cliente), 4)
+
+
+def receita_cancelada(df, **filtros) -> float:
+    """Melhoria: valor total (em reais) dos pedidos cancelados no filtro."""
+    base = aplicar_filtros(df, **filtros)
+    return round(float(base.loc[base[C["status"]] == STATUS_CANCELADO, C["receita"]].sum()), 2)
+
+
 def receita_por_mes(df, **filtros) -> pd.DataFrame:
     """Colunas: mes (AAAA-MM) e receita."""
     base = concluidos(df, **filtros)
@@ -72,6 +88,28 @@ def receita_por_mes(df, **filtros) -> pd.DataFrame:
         return pd.DataFrame({"mes": [], "receita": []})
     mensal = base.groupby(base[C["data"]].dt.to_period("M").astype(str))[C["receita"]].sum().round(2)
     return mensal.rename_axis("mes").reset_index(name="receita")
+
+
+def resumo_mensal(df, **filtros) -> pd.DataFrame:
+    """Série mensal dos pedidos concluídos para gráficos e sparklines."""
+    cols = ["mes", "receita", "pedidos", "clientes", "ticket_medio", "receita_media_por_cliente"]
+    base = concluidos(df, **filtros)
+    if base.empty:
+        return pd.DataFrame(columns=cols)
+    agrupado = (
+        base.assign(mes=base[C["data"]].dt.to_period("M").astype(str))
+        .groupby("mes", as_index=False)
+        .agg(
+            receita=(C["receita"], "sum"),
+            pedidos=(C["pedido"], "nunique"),
+            clientes=(C["cliente"], "nunique"),
+        )
+        .sort_values("mes")
+    )
+    agrupado["receita"] = agrupado["receita"].round(2)
+    agrupado["ticket_medio"] = (agrupado["receita"] / agrupado["pedidos"]).round(2)
+    agrupado["receita_media_por_cliente"] = (agrupado["receita"] / agrupado["clientes"]).round(2)
+    return agrupado[cols].reset_index(drop=True)
 
 
 def receita_por_categoria(df, **filtros) -> pd.DataFrame:
@@ -86,3 +124,25 @@ def top_cidades(df, n: int = 5, **filtros) -> pd.DataFrame:
     base = concluidos(df, **filtros)
     por_cidade = base.groupby(C["cidade"])[C["receita"]].sum().round(2)
     return por_cidade.sort_values(ascending=False).head(int(n)).rename_axis("cidade").reset_index(name="receita")
+
+
+def top_produtos(df, n: int = 8, **filtros) -> pd.DataFrame:
+    """Melhoria: os n produtos que mais vendem. Colunas: produto e receita."""
+    base = concluidos(df, **filtros)
+    por_prod = base.groupby(C["produto"])[C["receita"]].sum().round(2)
+    return por_prod.sort_values(ascending=False).head(int(n)).rename_axis("produto").reset_index(name="receita")
+
+
+def resumo_status(df, **filtros) -> pd.DataFrame:
+    """Melhoria: pedidos e receita agrupados por status (todos os pedidos)."""
+    base = aplicar_filtros(df, **filtros)
+    if base.empty:
+        return pd.DataFrame(columns=["status", "pedidos", "receita"])
+    resumo = (
+        base.groupby(C["status"], as_index=False)
+        .agg(pedidos=(C["pedido"], "nunique"), receita=(C["receita"], "sum"))
+        .sort_values("pedidos", ascending=False)
+        .reset_index(drop=True)
+    )
+    resumo["receita"] = resumo["receita"].round(2)
+    return resumo

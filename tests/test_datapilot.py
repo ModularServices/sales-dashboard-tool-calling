@@ -33,6 +33,23 @@ def test_metricas_usam_so_pedidos_concluidos(df):
     assert metrics.ticket_medio(df) == pytest.approx(133.33)
     assert metrics.clientes_unicos(df) == 2
     assert metrics.receita_media_por_cliente(df) == 200.0
+    assert metrics.taxa_recompra(df) == 0.5  # cliente 10 fez 2 pedidos concluídos; cliente 11 fez 1
+    assert metrics.receita_cancelada(df) == 300.0
+
+
+def test_resumo_mensal_status_e_top_produtos(df):
+    mensal = metrics.resumo_mensal(df)
+    assert mensal["mes"].tolist() == ["2025-01", "2025-02"]
+    assert mensal["receita"].tolist() == [300.0, 100.0]
+    assert mensal["pedidos"].tolist() == [2, 1]
+
+    prods = metrics.top_produtos(df, n=2)
+    assert dict(zip(prods["produto"], prods["receita"])) == {"Tênis": 200.0, "Camiseta": 100.0}
+
+    status = metrics.resumo_status(df).set_index("status")
+    assert status.loc["concluido", "pedidos"] == 3
+    assert status.loc["cancelado", "receita"] == 300.0
+    assert status.loc["pendente", "pedidos"] == 1
 
 
 def test_taxa_de_cancelamento_considera_todos_os_pedidos(df):
@@ -111,10 +128,21 @@ def test_limpeza_trata_cidade_vazia_como_nao_informada():
 def test_schemas_descrevem_todas_as_ferramentas(df):
     schemas = tools.construir_schemas(tools.categorias_disponiveis(df))
     nomes = {s["function"]["name"] for s in schemas}
-    assert {"receita_total", "total_pedidos", "ticket_medio", "clientes_unicos", "taxa_cancelamento",
-            "receita_media_por_cliente", "receita_por_mes", "receita_por_categoria", "top_cidades"} == nomes
+    assert {
+        "receita_total", "total_pedidos", "ticket_medio", "clientes_unicos", "taxa_cancelamento",
+        "receita_media_por_cliente", "taxa_recompra", "resumo_status",
+        "receita_por_mes", "receita_por_categoria", "top_cidades", "top_produtos",
+    } == nomes
     for s in schemas:  # toda ferramenta tem descrição e parâmetros
         assert s["function"]["description"] and s["function"]["parameters"]["properties"]
+
+
+def test_novas_ferramentas_batem_com_metricas(df):
+    assert tools.executar("taxa_recompra", {}, df)["taxa_recompra_percentual"] == 50.0
+    prods = tools.executar("top_produtos", {"n": 1}, df)["top_produtos"]
+    assert prods == [{"produto": "Tênis", "receita": 200.0}]
+    status = {r["status"]: r for r in tools.executar("resumo_status", {}, df)["resumo_status"]}
+    assert status["cancelado"]["receita"] == 300.0
 
 
 # ---- o laço do chat, com um "modelo" falso (não usa internet) ----
